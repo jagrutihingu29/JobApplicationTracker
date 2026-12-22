@@ -133,7 +133,7 @@ Screenshots of the working application can be added here.
 
 ## AI Development Experience – Frigga Code0
 
-Code0 was used to review the project and identify possible improvements. Suggestions were independently checked against the source code and application behaviour.
+Code0 was used to review the project, identify possible improvements and prepare manual testing scenarios.
 
 ### Activity 1: Initial Project Code Review
 
@@ -149,9 +149,14 @@ Code0 was used to review the project and identify possible improvements. Suggest
 - **Independent verification:** CRUD operations and frontend validation were manually tested.
 - **Outcome:** Code0 confirmed the API wiring and identified further backend validation and error-handling improvements.
 
-### Additional Code0 Activities
+### Activity 3: Manual Testing Checklist
 
-Further Code0 activities will be documented after they are performed and independently verified.
+- **Task:** Prepare a manual testing checklist for the Job Application Tracker.
+- **AI assistance:** Code0 generated test cases covering Add, View, Edit, Delete, required field validation, invalid application status, future dates and backend API error handling.
+- **Independent verification:** CRUD operations, empty-field validation and future-date validation were manually tested.
+- **Outcome:** A structured testing checklist was created to identify additional scenarios requiring verification.
+
+**Note:** Not all suggested test cases have been executed. Backend edge cases remain part of future improvements.
 
 ## Author
 
