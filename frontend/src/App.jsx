@@ -1,36 +1,14 @@
+
 import { useState, useEffect } from 'react'
 import './App.css'
 
+const API_URL = 'http://localhost:5000/api/applications'
+
 function App() {
-
-  const [applications, setApplications] = useState(() => {
-    const saved = localStorage.getItem('applications')
-    return saved ? JSON.parse(saved) : [
-      {
-        id: 1,
-        company: 'Google',
-        role: 'Software Developer',
-        date: '2026-12-20',
-        status: 'Applied'
-      },
-      {
-        id: 2,
-        company: 'Infosys',
-        role: 'Web Developer',
-        date: '2026-12-19',
-        status: 'Interview'
-      },
-      {
-        id: 3,
-        company: 'Wipro',
-        role: 'Software Intern',
-        date: '2026-12-18',
-        status: 'Selected'
-      }
-    ]
-  })
-
+  const [applications, setApplications] = useState([])
   const [showForm, setShowForm] = useState(false)
+  const [editId, setEditId] = useState(null)
+  const [loading, setLoading] = useState(true)
 
   const [form, setForm] = useState({
     company: '',
@@ -39,12 +17,27 @@ function App() {
     status: 'Applied'
   })
 
+  // Fetch applications from MongoDB
   useEffect(() => {
-    localStorage.setItem(
-      'applications',
-      JSON.stringify(applications)
-    )
-  }, [applications])
+    fetchApplications()
+  }, [])
+
+  async function fetchApplications() {
+    try {
+      const response = await fetch(API_URL)
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch applications')
+      }
+
+      const data = await response.json()
+      setApplications(data)
+    } catch (error) {
+      alert('Unable to connect to backend. Please check the server.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   function handleChange(e) {
     setForm({
@@ -53,32 +46,119 @@ function App() {
     })
   }
 
-  function handleSubmit(e) {
-    e.preventDefault()
-
-    const newApplication = {
-      id: Date.now(),
-      ...form
-    }
-
-    setApplications([...applications, newApplication])
-
+  function openAddForm() {
+    setEditId(null)
     setForm({
       company: '',
       role: '',
       date: '',
       status: 'Applied'
     })
-
-    setShowForm(false)
-
-    alert('Application Added Successfully!')
+    setShowForm(true)
   }
 
-  function deleteApplication(id) {
-    setApplications(
-      applications.filter(app => app.id !== id)
-    )
+  function editApplication(app) {
+    setEditId(app._id)
+    setForm({
+      company: app.company,
+      role: app.role,
+      date: app.date,
+      status: app.status
+    })
+    setShowForm(true)
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault()
+
+    const company = form.company.trim()
+    const role = form.role.trim()
+    const today = new Date().toISOString().split('T')[0]
+
+    if (!company || !role || !form.date) {
+      alert('Please fill all required fields.')
+      return
+    }
+
+    if (form.date > today) {
+      alert('Application date cannot be in the future.')
+      return
+    }
+
+    const applicationData = {
+      company,
+      role,
+      date: form.date,
+      status: form.status
+    }
+
+    try {
+      const url = editId
+        ? `${API_URL}/${editId}`
+        : API_URL
+
+      const response = await fetch(url, {
+        method: editId ? 'PUT' : 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(applicationData)
+      })
+
+      const result = await response.json()
+
+      if (!response.ok) {
+        throw new Error(result.message || 'Unable to save application')
+      }
+
+      if (editId) {
+        setApplications(prev =>
+          prev.map(app => app._id === editId ? result : app)
+        )
+        alert('Application Updated Successfully!')
+      } else {
+        setApplications(prev => [...prev, result])
+        alert('Application Added Successfully!')
+      }
+
+      setForm({
+        company: '',
+        role: '',
+        date: '',
+        status: 'Applied'
+      })
+
+      setEditId(null)
+      setShowForm(false)
+    } catch (error) {
+      alert(error.message)
+    }
+  }
+
+  async function deleteApplication(id) {
+    if (!window.confirm('Are you sure you want to delete this application?')) {
+      return
+    }
+
+    try {
+      const response = await fetch(`${API_URL}/${id}`, {
+        method: 'DELETE'
+      })
+
+      const result = await response.json()
+
+      if (!response.ok) {
+        throw new Error(result.message || 'Unable to delete application')
+      }
+
+      setApplications(prev =>
+        prev.filter(app => app._id !== id)
+      )
+
+      alert('Application Deleted Successfully!')
+    } catch (error) {
+      alert(error.message)
+    }
   }
 
   return (
@@ -91,7 +171,7 @@ function App() {
           <a href="#dashboard">Dashboard</a>
           <a href="#applications">Applications</a>
 
-          <button onClick={() => setShowForm(true)}>
+          <button onClick={openAddForm}>
             Add Application
           </button>
         </nav>
@@ -135,10 +215,9 @@ function App() {
         </section>
 
         {showForm && (
-
           <section className="form-section">
 
-            <h2>Add New Application</h2>
+            <h2>{editId ? 'Edit Application' : 'Add New Application'}</h2>
 
             <form onSubmit={handleSubmit}>
 
@@ -168,6 +247,7 @@ function App() {
                 name="date"
                 value={form.date}
                 onChange={handleChange}
+                max={new Date().toISOString().split('T')[0]}
                 required
               />
 
@@ -184,12 +264,15 @@ function App() {
               </select>
 
               <button type="submit">
-                Save Application
+                {editId ? 'Update Application' : 'Save Application'}
               </button>
 
               <button
                 type="button"
-                onClick={() => setShowForm(false)}
+                onClick={() => {
+                  setShowForm(false)
+                  setEditId(null)
+                }}
               >
                 Cancel
               </button>
@@ -197,44 +280,52 @@ function App() {
             </form>
 
           </section>
-
         )}
 
         <section className="applications" id="applications">
 
           <h2>Recent Applications</h2>
 
-          <table>
-            <thead>
-              <tr>
-                <th>Company</th>
-                <th>Job Role</th>
-                <th>Date</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
+          {loading ? (
+            <p>Loading applications...</p>
+          ) : applications.length === 0 ? (
+            <p>No applications found. Add your first application!</p>
+          ) : (
 
-            <tbody>
-              {applications.map(app => (
-                <tr key={app.id}>
-                  <td>{app.company}</td>
-                  <td>{app.role}</td>
-                  <td>{app.date}</td>
-                  <td>{app.status}</td>
-
-                  <td>
-                    <button
-                      onClick={() => deleteApplication(app.id)}
-                    >
-                      Delete
-                    </button>
-                  </td>
-
+            <table>
+              <thead>
+                <tr>
+                  <th>Company</th>
+                  <th>Job Role</th>
+                  <th>Date</th>
+                  <th>Status</th>
+                  <th>Action</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+
+              <tbody>
+                {applications.map(app => (
+                  <tr key={app._id}>
+                    <td>{app.company}</td>
+                    <td>{app.role}</td>
+                    <td>{app.date}</td>
+                    <td>{app.status}</td>
+
+                    <td>
+                      <button onClick={() => editApplication(app)}>
+                        Edit
+                      </button>
+
+                      <button onClick={() => deleteApplication(app._id)}>
+                        Delete
+                      </button>
+                    </td>
+
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
 
         </section>
 
